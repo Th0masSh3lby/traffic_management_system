@@ -1,0 +1,65 @@
+2026-03-15 16:24:07 | INFO     | database.connection:init_db:37 - Database initialized successfully
+2026-03-15 16:24:07 | INFO     | main:lifespan:79 - ============================================================
+2026-03-15 16:24:07 | INFO     | main:lifespan:80 -   Intelligent Traffic Management System
+2026-03-15 16:24:07 | INFO     | main:lifespan:81 -   AI-Powered Violation Detection for Indian Roads
+2026-03-15 16:24:07 | INFO     | main:lifespan:82 - ============================================================
+2026-03-15 16:24:07 | INFO     | main:lifespan:83 -   Server: http://0.0.0.0:8000
+2026-03-15 16:24:07 | INFO     | main:lifespan:84 -   Dashboard: http://localhost:8000
+2026-03-15 16:24:07 | INFO     | main:lifespan:85 -   YOLO Model: yolov8n.pt
+2026-03-15 16:24:07 | INFO     | main:lifespan:86 -   Device: cpu
+2026-03-15 16:24:07 | INFO     | main:lifespan:87 -   Database: sqlite+aiosqlite:///./traffic_violations.db
+2026-03-15 16:24:07 | INFO     | main:lifespan:88 - ============================================================
+2026-03-15 16:26:12 | INFO     | api.routes:process_video:81 - Video uploaded: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_1.mp4 (24085815 bytes)
+2026-03-15 16:26:15 | INFO     | detectors.vehicle_detector:_load_model:95 - Loaded YOLO model: yolov8n.pt on device: cpu
+2026-03-15 16:26:21 | INFO     | detectors.plate_recognizer:_init_ocr:85 - EasyOCR initialized for plate recognition
+2026-03-15 16:26:21 | INFO     | processing.video_processor:process_video:145 - Starting video processing: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_1.mp4
+2026-03-15 16:26:21 | DEBUG    | detectors.vehicle_detector:reset_tracker:172 - Object tracker reset
+2026-03-15 16:26:21 | INFO     | processing.video_processor:process_video:172 - Video: 4000x3000 @ 10.0 FPS, 120 frames
+2026-03-15 16:26:24 | INFO     | main:lifespan:93 - Shutting down Traffic Management System...
+2026-03-15 16:26:25 | INFO     | database.connection:init_db:37 - Database initialized successfully
+2026-03-15 16:26:25 | INFO     | main:lifespan:79 - ============================================================
+2026-03-15 16:26:25 | INFO     | main:lifespan:80 -   Intelligent Traffic Management System
+2026-03-15 16:26:25 | INFO     | main:lifespan:81 -   AI-Powered Violation Detection for Indian Roads
+2026-03-15 16:26:25 | INFO     | main:lifespan:82 - ============================================================
+2026-03-15 16:26:25 | INFO     | main:lifespan:83 -   Server: http://0.0.0.0:8000
+2026-03-15 16:26:25 | INFO     | main:lifespan:84 -   Dashboard: http://localhost:8000
+2026-03-15 16:26:25 | INFO     | main:lifespan:85 -   YOLO Model: yolov8n.pt
+2026-03-15 16:26:25 | INFO     | main:lifespan:86 -   Device: cpu
+2026-03-15 16:26:25 | INFO     | main:lifespan:87 -   Database: sqlite+aiosqlite:///./traffic_violations.db
+2026-03-15 16:26:25 | INFO     | main:lifespan:88 - ============================================================
+2026-03-15 16:30:43 | INFO     | api.routes:process_video:81 - Video uploaded: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_2.mp4 (23874108 bytes)
+2026-03-15 16:30:43 | INFO     | detectors.vehicle_detector:_load_model:95 - Loaded YOLO model: yolov8n.pt on device: cpu
+2026-03-15 16:30:45 | INFO     | detectors.plate_recognizer:_init_ocr:85 - EasyOCR initialized for plate recognition
+2026-03-15 16:30:45 | INFO     | processing.video_processor:process_video:145 - Starting video processing: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_2.mp4
+2026-03-15 16:30:45 | DEBUG    | detectors.vehicle_detector:reset_tracker:172 - Object tracker reset
+2026-03-15 16:30:45 | INFO     | processing.video_processor:process_video:172 - Video: 4000x3000 @ 10.0 FPS, 118 frames
+2026-03-15 16:30:51 | INFO     | processing.video_processor:process_video:233 - Processing complete: 39 frames, 0 violations found in 6.2s
+2026-03-15 16:30:51 | INFO     | api.routes:_save_violations_sync:474 - Saved 0 violations to database
+2026-03-15 16:37:41 | INFO     | api.routes:process_video:81 - Video uploaded: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_1.mp4 (24085815 bytes)
+2026-03-15 16:37:41 | INFO     | detectors.vehicle_detector:_load_model:95 - Loaded YOLO model: yolov8n.pt on device: cpu
+2026-03-15 16:37:42 | INFO     | detectors.plate_recognizer:_init_ocr:85 - EasyOCR initialized for plate recognition
+2026-03-15 16:37:42 | INFO     | processing.video_processor:process_video:145 - Starting video processing: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_1.mp4
+2026-03-15 16:37:42 | DEBUG    | detectors.vehicle_detector:reset_tracker:172 - Object tracker reset
+2026-03-15 16:37:42 | INFO     | processing.video_processor:process_video:172 - Video: 4000x3000 @ 10.0 FPS, 120 frames
+2026-03-15 16:37:49 | INFO     | processing.video_processor:process_video:233 - Processing complete: 40 frames, 0 violations found in 6.7s
+2026-03-15 16:37:49 | INFO     | api.routes:_save_violations_sync:474 - Saved 0 violations to database
+2026-03-15 16:38:47 | INFO     | api.routes:process_video:81 - Video uploaded: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_1.mp4 (24085815 bytes)
+2026-03-15 16:38:47 | INFO     | detectors.vehicle_detector:_load_model:95 - Loaded YOLO model: yolov8n.pt on device: cpu
+2026-03-15 16:38:48 | INFO     | detectors.plate_recognizer:_init_ocr:85 - EasyOCR initialized for plate recognition
+2026-03-15 16:38:48 | INFO     | processing.video_processor:process_video:145 - Starting video processing: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_1.mp4
+2026-03-15 16:38:48 | DEBUG    | detectors.vehicle_detector:reset_tracker:172 - Object tracker reset
+2026-03-15 16:38:48 | INFO     | processing.video_processor:process_video:172 - Video: 4000x3000 @ 10.0 FPS, 120 frames
+2026-03-15 16:38:54 | WARNING  | detectors.red_light_detector:check_violations:210 - RED LIGHT VIOLATION: Vehicle #7 (car) crossed stop line at y=1250
+2026-03-15 16:38:54 | INFO     | processing.video_processor:_record_violation:424 - VIOLATION [RED_LIGHT] Frame#93 Vehicle: car Plate: ISSEW GOX Confidence: 0.62
+2026-03-15 16:38:55 | INFO     | processing.video_processor:process_video:233 - Processing complete: 40 frames, 1 violations found in 7.0s
+2026-03-15 16:38:55 | INFO     | api.routes:_save_violations_sync:474 - Saved 1 violations to database
+2026-03-15 16:40:25 | INFO     | api.routes:process_video:81 - Video uploaded: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_1.mp4 (24085815 bytes)
+2026-03-15 16:40:25 | INFO     | detectors.vehicle_detector:_load_model:95 - Loaded YOLO model: yolov8n.pt on device: cpu
+2026-03-15 16:40:26 | INFO     | detectors.plate_recognizer:_init_ocr:85 - EasyOCR initialized for plate recognition
+2026-03-15 16:40:26 | INFO     | processing.video_processor:process_video:145 - Starting video processing: /Users/choppa/Downloads/traffic_management_system/sample_data/traffic_red_light_violation_intersection_1.mp4
+2026-03-15 16:40:26 | DEBUG    | detectors.vehicle_detector:reset_tracker:172 - Object tracker reset
+2026-03-15 16:40:26 | INFO     | processing.video_processor:process_video:172 - Video: 4000x3000 @ 10.0 FPS, 120 frames
+2026-03-15 16:40:32 | WARNING  | detectors.red_light_detector:check_violations:210 - RED LIGHT VIOLATION: Vehicle #7 (car) crossed stop line at y=1250
+2026-03-15 16:40:32 | INFO     | processing.video_processor:_record_violation:424 - VIOLATION [RED_LIGHT] Frame#93 Vehicle: car Plate: ISSEW GOX Confidence: 0.62
+2026-03-15 16:40:33 | INFO     | processing.video_processor:process_video:233 - Processing complete: 40 frames, 1 violations found in 7.1s
+2026-03-15 16:40:33 | INFO     | api.routes:_save_violations_sync:474 - Saved 1 violations to database

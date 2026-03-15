@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traffic Management System - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+        .violation-card { transition: transform 0.2s, box-shadow 0.2s; }
+        .violation-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,0.15); }
+        .pulse { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .modal-overlay { background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
+        .stat-card { background: linear-gradient(135deg, var(--from), var(--to)); }
+        .tab-active { border-bottom: 3px solid #3b82f6; color: #3b82f6; font-weight: 600; }
+        #frameCanvas { cursor: crosshair; display: block; width: 100%; }
+        .mode-active  { border: 2px solid; }
+        .mode-roi     { border-color: #ef4444 !important; color: #ef4444 !important; background: #fef2f2 !important; }
+        .mode-stop    { border-color: #f59e0b !important; color: #b45309 !important; background: #fffbeb !important; }
+        .zone-badge   { font-family: monospace; }
+        #canvasWrap   { position: relative; border-radius: 0.5rem; overflow: hidden;
+                        border: 2px dashed #d1d5db; background: #111; }
+        #canvasHint   { position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.65);
+                        color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px;
+                        pointer-events: none; }
+        #canvasStatus { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.65);
+                        color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px;
+                        pointer-events: none; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-800">Intelligent Traffic Management System</h1>
+                    <p class="text-sm text-gray-500">AI-Powered Violation Detection for Indian Roads</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <span id="processingIndicator" class="hidden flex items-center gap-2 text-sm text-orange-600 bg-orange-50 px-3 py-1.5 rounded-full">
+                    <span class="w-2 h-2 bg-orange-500 rounded-full pulse"></span>
+                    Processing...
+                </span>
+                <span id="systemStatus" class="text-sm text-green-600 bg-green-50 px-3 py-1.5 rounded-full">System Online</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 mt-4">
+        <div class="flex gap-6 border-b border-gray-200">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="pb-3 px-1 text-sm tab-active cursor-pointer">Dashboard</button>
+            <button onclick="switchTab('upload')" id="tab-upload" class="pb-3 px-1 text-sm text-gray-500 hover:text-gray-700 cursor-pointer">Upload & Process</button>
+            <button onclick="switchTab('violations')" id="tab-violations" class="pb-3 px-1 text-sm text-gray-500 hover:text-gray-700 cursor-pointer">Violations</button>
+            <button onclick="switchTab('config')" id="tab-config" class="pb-3 px-1 text-sm text-gray-500 hover:text-gray-700 cursor-pointer">Configuration</button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <!-- Dashboard Tab -->
+        <div id="content-dashboard">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl p-5 text-white shadow-lg">
+                    <p class="text-blue-100 text-sm">Total Violations</p>
+                    <p id="statTotal" class="text-3xl font-bold mt-1">0</p>
+                    <p class="text-blue-200 text-xs mt-2">All time</p>
+                </div>
+                <div class="bg-gradient-to-br from-red-500 to-red-600 rounded-xl p-5 text-white shadow-lg">
+                    <p class="text-red-100 text-sm">Red Light</p>
+                    <p id="statRedLight" class="text-3xl font-bold mt-1">0</p>
+                    <p class="text-red-200 text-xs mt-2">Signal violations</p>
+                </div>
+                <div class="bg-gradient-to-br from-amber-500 to-orange-500 rounded-xl p-5 text-white shadow-lg">
+                    <p class="text-amber-100 text-sm">No Helmet</p>
+                    <p id="statHelmet" class="text-3xl font-bold mt-1">0</p>
+                    <p class="text-amber-200 text-xs mt-2">Two-wheeler violations</p>
+                </div>
+                <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl p-5 text-white shadow-lg">
+                    <p class="text-purple-100 text-sm">Triple Riding</p>
+                    <p id="statTriple" class="text-3xl font-bold mt-1">0</p>
+                    <p class="text-purple-200 text-xs mt-2">Overloaded two-wheelers</p>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white rounded-xl shadow p-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-4">Violations by Type</h3>
+                    <canvas id="typeChart" height="200"></canvas>
+                </div>
+                <div class="bg-white rounded-xl shadow p-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-4">Status Distribution</h3>
+                    <canvas id="statusChart" height="200"></canvas>
+                </div>
+            </div>
+
+            <!-- Recent Violations -->
+            <div class="bg-white rounded-xl shadow">
+                <div class="px-6 py-4 border-b border-gray-100">
+                    <h3 class="text-sm font-semibold text-gray-700">Recent Violations</h3>
+                </div>
+                <div id="recentViolations" class="divide-y divide-gray-50">
+                    <p class="text-center text-gray-400 py-8">No violations recorded yet. Upload a video to begin.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Tab -->
+        <div id="content-upload" class="hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Upload Form -->
+                <div class="bg-white rounded-xl shadow p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Upload Traffic Video</h3>
+
+                    <form id="uploadForm" class="space-y-4">
+                        <!-- File Upload -->
+                        <div class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-blue-400 transition-colors cursor-pointer" id="dropZone">
+                            <svg class="w-12 h-12 text-gray-400 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                            </svg>
+                            <p class="text-gray-600 text-sm">Drag & drop video file or <span class="text-blue-600 font-medium">browse</span></p>
+                            <p class="text-gray-400 text-xs mt-1">Supports: MP4, AVI, MOV, MKV (max 500MB)</p>
+                            <input type="file" id="videoFile" accept="video/*" class="hidden">
+                        </div>
+                        <p id="fileName" class="text-sm text-gray-600 hidden"></p>
+
+                        <!-- Detection Options -->
+                        <div class="space-y-3">
+                            <h4 class="text-sm font-medium text-gray-700">Detection Modules</h4>
+                            <label class="flex items-center gap-2 text-sm">
+                                <input type="checkbox" id="chkRedLight" checked class="rounded text-blue-600">
+                                Red Light Violation Detection
+                            </label>
+                            <label class="flex items-center gap-2 text-sm">
+                                <input type="checkbox" id="chkHelmet" checked class="rounded text-blue-600">
+                                No Helmet Detection
+                            </label>
+                            <label class="flex items-center gap-2 text-sm">
+                                <input type="checkbox" id="chkTripleRide" checked class="rounded text-blue-600">
+                                Triple Riding Detection
+                            </label>
+                            <label class="flex items-center gap-2 text-sm">
+                                <input type="checkbox" id="chkPlate" checked class="rounded text-blue-600">
+                                Number Plate Recognition
+                            </label>
+                        </div>
+
+                        <!-- ═══ Interactive Zone Picker ═══ -->
+                        <div id="zonePicker" class="hidden space-y-3 bg-gray-50 rounded-xl p-4 border border-gray-200">
+
+                            <!-- Header -->
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h4 class="text-sm font-semibold text-gray-800">Configure Detection Zones</h4>
+                                    <p class="text-xs text-gray-400 mt-0.5">Draw directly on the video frame below</p>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs">
+                                    <span id="zoneROIBadge" class="hidden bg-red-100 text-red-600 px-2 py-0.5 rounded-full zone-badge">✓ ROI set</span>
+                                    <span id="zoneStopBadge" class="hidden bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full zone-badge">✓ Stop line set</span>
+                                </div>
+                            </div>
+
+                            <!-- Mode Buttons -->
+                            <div class="flex gap-2">
+                                <button type="button" id="btnModeROI" onclick="setPickerMode('roi')"
+                                        class="mode-active mode-roi flex-1 py-2 px-3 rounded-lg text-xs font-medium border transition-all">
+                                    📦 Draw Traffic Light ROI
+                                    <span class="block text-xs font-normal opacity-75">click + drag a rectangle</span>
+                                </button>
+                                <button type="button" id="btnModeStop" onclick="setPickerMode('stopline')"
+                                        class="flex-1 py-2 px-3 rounded-lg text-xs font-medium border border-gray-300 text-gray-600 bg-white transition-all">
+                                    📏 Set Stop Line
+                                    <span class="block text-xs font-normal opacity-75">single click on frame</span>
+                                </button>
+                                <button type="button" onclick="clearZones()"
+                                        class="py-2 px-3 rounded-lg text-xs font-medium border border-gray-200 text-gray-400 bg-white hover:bg-gray-50 transition-all">
+                                    🗑 Clear
+                                </button>
+                            </div>
+
+                            <!-- Canvas -->
+                            <div id="canvasWrap">
+                                <canvas id="frameCanvas"></canvas>
+                                <div id="canvasHint">📦 Click + drag to draw the Traffic Light ROI</div>
+                                <div id="canvasStatus" class="hidden"></div>
+                            </div>
+
+                            <!-- Live coordinate readout -->
+                            <div class="grid grid-cols-5 gap-2">
+                                <div class="col-span-4 bg-red-50 border border-red-100 rounded-lg p-2">
+                                    <p class="text-xs font-semibold text-red-600 mb-1">Traffic Light ROI</p>
+                                    <div class="flex gap-3 text-xs">
+                                        <span class="text-gray-500">x1: <span id="dX1" class="font-mono text-gray-800">—</span></span>
+                                        <span class="text-gray-500">y1: <span id="dY1" class="font-mono text-gray-800">—</span></span>
+                                        <span class="text-gray-500">x2: <span id="dX2" class="font-mono text-gray-800">—</span></span>
+                                        <span class="text-gray-500">y2: <span id="dY2" class="font-mono text-gray-800">—</span></span>
+                                    </div>
+                                </div>
+                                <div class="bg-yellow-50 border border-yellow-100 rounded-lg p-2">
+                                    <p class="text-xs font-semibold text-yellow-700 mb-1">Stop Line Y</p>
+                                    <span id="dSY" class="font-mono text-xs text-yellow-900">—</span>
+                                </div>
+                            </div>
+
+                            <!-- Fine-tune inputs (auto-populated, still manually editable) -->
+                            <details class="text-xs text-gray-500">
+                                <summary class="cursor-pointer select-none hover:text-gray-700">
+                                    Fine-tune coordinates manually ▸
+                                </summary>
+                                <div class="grid grid-cols-5 gap-2 mt-2">
+                                    <div><label class="text-gray-400 block mb-0.5">x1</label>
+                                        <input type="number" id="tlX1" value="0"
+                                               class="w-full border rounded px-2 py-1 text-xs"
+                                               oninput="syncFromInputs()"></div>
+                                    <div><label class="text-gray-400 block mb-0.5">y1</label>
+                                        <input type="number" id="tlY1" value="0"
+                                               class="w-full border rounded px-2 py-1 text-xs"
+                                               oninput="syncFromInputs()"></div>
+                                    <div><label class="text-gray-400 block mb-0.5">x2</label>
+                                        <input type="number" id="tlX2" value="100"
+                                               class="w-full border rounded px-2 py-1 text-xs"
+                                               oninput="syncFromInputs()"></div>
+                                    <div><label class="text-gray-400 block mb-0.5">y2</label>
+                                        <input type="number" id="tlY2" value="200"
+                                               class="w-full border rounded px-2 py-1 text-xs"
+                                               oninput="syncFromInputs()"></div>
+                                    <div><label class="text-gray-400 block mb-0.5">Stop Y</label>
+                                        <input type="number" id="stopLineY" value="400"
+                                               class="w-full border rounded px-2 py-1 text-xs"
+                                               oninput="syncFromInputs()"></div>
+                                </div>
+                                <p class="text-gray-400 mt-1">Coordinates are in original video pixels (not canvas display pixels).</p>
+                            </details>
+                        </div>
+
+                        <!-- Fallback if zone picker not yet triggered (no video selected) -->
+                        <div id="zonePickerPlaceholder" class="bg-gray-50 rounded-xl p-4 border border-dashed border-gray-200 text-center text-xs text-gray-400">
+                            🎞 Select a video above — a reference frame will appear here so you can draw the detection zones with your mouse
+                        </div>
+
+                        <button type="submit" id="btnProcess"
+                                class="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors">
+                            Start Processing
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Processing Status -->
+                <div class="bg-white rounded-xl shadow p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Processing Status</h3>
+
+                    <div id="statusIdle" class="text-center py-12">
+                        <svg class="w-16 h-16 text-gray-300 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <p class="text-gray-400 text-sm">Upload a video to start processing</p>
+                    </div>
+
+                    <div id="statusProcessing" class="hidden space-y-4">
+                        <!-- Progress Bar -->
+                        <div>
+                            <div class="flex justify-between text-sm text-gray-600 mb-1">
+                                <span>Progress</span>
+                                <span id="progressPercent">0%</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-3">
+                                <div id="progressBar" class="bg-blue-600 h-3 rounded-full transition-all duration-300" style="width:0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Live Stats -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <p class="text-xs text-gray-500">Frames Processed</p>
+                                <p id="liveFrames" class="text-lg font-semibold">0</p>
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <p class="text-xs text-gray-500">Processing FPS</p>
+                                <p id="liveFPS" class="text-lg font-semibold">0</p>
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <p class="text-xs text-gray-500">Violations Found</p>
+                                <p id="liveViolations" class="text-lg font-semibold text-red-600">0</p>
+                            </div>
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <p class="text-xs text-gray-500">Plates Read</p>
+                                <p id="livePlates" class="text-lg font-semibold text-blue-600">0</p>
+                            </div>
+                        </div>
+
+                        <!-- Live Violation Feed -->
+                        <div>
+                            <h4 class="text-sm font-medium text-gray-700 mb-2">Live Violation Feed</h4>
+                            <div id="liveFeed" class="max-h-64 overflow-y-auto space-y-2">
+                                <p class="text-center text-gray-400 text-sm py-4">Waiting for violations...</p>
+                            </div>
+                        </div>
+
+                        <button onclick="cancelProcessing()" class="w-full bg-red-100 text-red-600 py-2 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors">
+                            Cancel Processing
+                        </button>
+                    </div>
+
+                    <div id="statusComplete" class="hidden text-center py-8">
+                        <svg class="w-16 h-16 text-green-500 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <p class="text-green-600 font-medium">Processing Complete!</p>
+                        <p id="completeSummary" class="text-sm text-gray-500 mt-2"></p>
+                        <button onclick="switchTab('violations')" class="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+                            View Violations
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Violations Tab -->
+        <div id="content-violations" class="hidden">
+            <!-- Filters -->
+            <div class="bg-white rounded-xl shadow p-4 mb-4 flex flex-wrap gap-4 items-center">
+                <select id="filterType" onchange="loadViolations()" class="border rounded-lg px-3 py-2 text-sm">
+                    <option value="">All Types</option>
+                    <option value="red_light">Red Light</option>
+                    <option value="no_helmet">No Helmet</option>
+                    <option value="triple_riding">Triple Riding</option>
+                </select>
+                <select id="filterStatus" onchange="loadViolations()" class="border rounded-lg px-3 py-2 text-sm">
+                    <option value="">All Status</option>
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="dismissed">Dismissed</option>
+                    <option value="challan_issued">Challan Issued</option>
+                </select>
+                <input type="text" id="filterPlate" placeholder="Search plate number..." oninput="loadViolations()"
+                       class="border rounded-lg px-3 py-2 text-sm flex-1 min-w-48">
+            </div>
+
+            <!-- Violations Grid -->
+            <div id="violationsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <p class="col-span-full text-center text-gray-400 py-12">No violations found.</p>
+            </div>
+
+            <!-- Pagination -->
+            <div id="pagination" class="flex justify-center gap-2 mt-6 hidden">
+                <button onclick="prevPage()" id="btnPrev" class="px-4 py-2 rounded-lg border text-sm hover:bg-gray-50">Previous</button>
+                <span id="pageInfo" class="px-4 py-2 text-sm text-gray-600"></span>
+                <button onclick="nextPage()" id="btnNext" class="px-4 py-2 rounded-lg border text-sm hover:bg-gray-50">Next</button>
+            </div>
+        </div>
+
+        <!-- Configuration Tab -->
+        <div id="content-config" class="hidden">
+            <div class="bg-white rounded-xl shadow p-6 max-w-2xl">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">System Configuration</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">YOLO Model</label>
+                        <select class="w-full border rounded-lg px-3 py-2 text-sm">
+                            <option>yolov8n.pt (Nano - Fastest)</option>
+                            <option>yolov8s.pt (Small - Balanced)</option>
+                            <option>yolov8m.pt (Medium - More Accurate)</option>
+                            <option>yolov8l.pt (Large - Most Accurate)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Confidence Threshold</label>
+                        <input type="range" min="0.1" max="0.9" step="0.05" value="0.5" class="w-full"
+                               oninput="this.nextElementSibling.textContent=this.value">
+                        <span class="text-sm text-gray-500">0.5</span>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Frame Skip</label>
+                        <input type="number" value="3" min="1" max="10" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <p class="text-xs text-gray-400 mt-1">Process every Nth frame (higher = faster but less accurate)</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Device</label>
+                        <select class="w-full border rounded-lg px-3 py-2 text-sm">
+                            <option value="cpu">CPU</option>
+                            <option value="cuda">CUDA (NVIDIA GPU)</option>
+                            <option value="mps">MPS (Apple Silicon)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Violation Detail Modal -->
+    <div id="violationModal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-overlay">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 id="modalTitle" class="text-lg font-semibold"></h3>
+                    <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+                </div>
+                <div id="modalContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ==== STATE ====
+    let currentPage = 1;
+    let pollInterval = null;
+    let typeChart = null;
+    let statusChart = null;
+
+    // ==== TAB NAVIGATION ====
+    function switchTab(tab) {
+        ['dashboard','upload','violations','config'].forEach(t => {
+            document.getElementById('content-'+t).classList.toggle('hidden', t !== tab);
+            document.getElementById('tab-'+t).classList.toggle('tab-active', t === tab);
+            if (t !== tab) {
+                document.getElementById('tab-'+t).classList.add('text-gray-500');
+            } else {
+                document.getElementById('tab-'+t).classList.remove('text-gray-500');
+            }
+        });
+        if (tab === 'dashboard') loadDashboard();
+        if (tab === 'violations') loadViolations();
+    }
+
+    // ==== DASHBOARD ====
+    async function loadDashboard() {
+        try {
+            const res = await fetch('/api/dashboard/stats');
+            const data = await res.json();
+
+            document.getElementById('statTotal').textContent = data.total_violations || 0;
+            document.getElementById('statRedLight').textContent = data.by_type?.red_light || 0;
+            document.getElementById('statHelmet').textContent = data.by_type?.no_helmet || 0;
+            document.getElementById('statTriple').textContent = data.by_type?.triple_riding || 0;
+
+            updateCharts(data);
+            updateRecentViolations(data.recent_violations || []);
+        } catch (e) { console.error('Dashboard load error:', e); }
+    }
+
+    function updateCharts(data) {
+        const typeCtx = document.getElementById('typeChart').getContext('2d');
+        if (typeChart) typeChart.destroy();
+        typeChart = new Chart(typeCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Red Light', 'No Helmet', 'Triple Riding'],
+                datasets: [{
+                    data: [data.by_type?.red_light||0, data.by_type?.no_helmet||0, data.by_type?.triple_riding||0],
+                    backgroundColor: ['#ef4444','#f59e0b','#8b5cf6'],
+                    borderWidth: 0,
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+
+        const statusCtx = document.getElementById('statusChart').getContext('2d');
+        if (statusChart) statusChart.destroy();
+        statusChart = new Chart(statusCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Pending', 'Confirmed', 'Dismissed', 'Challan Issued'],
+                datasets: [{
+                    label: 'Violations',
+                    data: [data.by_status?.pending||0, data.by_status?.confirmed||0, data.by_status?.dismissed||0, data.by_status?.challan_issued||0],
+                    backgroundColor: ['#fbbf24','#34d399','#94a3b8','#60a5fa'],
+                    borderRadius: 8,
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+
+    function updateRecentViolations(violations) {
+        const container = document.getElementById('recentViolations');
+        if (!violations.length) {
+            container.innerHTML = '<p class="text-center text-gray-400 py-8">No violations recorded yet.</p>';
+            return;
+        }
+        container.innerHTML = violations.map(v => `
+            <div class="flex items-center gap-4 px-6 py-3 hover:bg-gray-50 cursor-pointer" onclick="viewViolation(${v.id})">
+                <span class="w-2 h-2 rounded-full ${v.violation_type==='red_light'?'bg-red-500':v.violation_type==='no_helmet'?'bg-amber-500':'bg-purple-500'}"></span>
+                <div class="flex-1">
+                    <span class="text-sm font-medium">${formatType(v.violation_type)}</span>
+                    <span class="text-xs text-gray-400 ml-2">${v.vehicle_type || ''}</span>
+                </div>
+                <span class="text-xs text-blue-600 font-mono">${v.plate_number || 'N/A'}</span>
+                <span class="text-xs text-gray-400">${new Date(v.timestamp).toLocaleString()}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full ${statusColor(v.status)}">${v.status}</span>
+            </div>
+        `).join('');
+    }
+
+    // ==== VIDEO UPLOAD ====
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('videoFile');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('border-blue-400','bg-blue-50'); });
+    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-blue-400','bg-blue-50'); });
+    dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('border-blue-400','bg-blue-50');
+        if (e.dataTransfer.files.length) { fileInput.files = e.dataTransfer.files; showFileName(); }
+    });
+    fileInput.addEventListener('change', showFileName);
+
+    function showFileName() {
+        if (fileInput.files.length) {
+            const el = document.getElementById('fileName');
+            el.textContent = `Selected: ${fileInput.files[0].name} (${(fileInput.files[0].size/1024/1024).toFixed(1)} MB)`;
+            el.classList.remove('hidden');
+        }
+    }
+
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!fileInput.files.length) { alert('Please select a video file'); return; }
+
+        const formData = new FormData();
+        formData.append('video', fileInput.files[0]);
+
+        const params = new URLSearchParams({
+            enable_red_light: document.getElementById('chkRedLight').checked,
+            enable_helmet: document.getElementById('chkHelmet').checked,
+            enable_triple_ride: document.getElementById('chkTripleRide').checked,
+            enable_plate_recognition: document.getElementById('chkPlate').checked,
+            traffic_light_x1: document.getElementById('tlX1').value,
+            traffic_light_y1: document.getElementById('tlY1').value,
+            traffic_light_x2: document.getElementById('tlX2').value,
+            traffic_light_y2: document.getElementById('tlY2').value,
+            stop_line_y: document.getElementById('stopLineY').value,
+        });
+
+        try {
+            document.getElementById('btnProcess').disabled = true;
+            document.getElementById('btnProcess').textContent = 'Uploading...';
+
+            const res = await fetch(`/api/process-video?${params}`, { method: 'POST', body: formData });
+            const data = await res.json();
+
+            if (res.ok) {
+                showProcessingStatus();
+                startPolling();
+            } else {
+                alert(data.detail || 'Upload failed');
+            }
+        } catch (err) {
+            alert('Upload error: ' + err.message);
+        } finally {
+            document.getElementById('btnProcess').disabled = false;
+            document.getElementById('btnProcess').textContent = 'Start Processing';
+        }
+    });
+
+    function showProcessingStatus() {
+        document.getElementById('statusIdle').classList.add('hidden');
+        document.getElementById('statusProcessing').classList.remove('hidden');
+        document.getElementById('statusComplete').classList.add('hidden');
+        document.getElementById('processingIndicator').classList.remove('hidden');
+    }
+
+    function startPolling() {
+        if (pollInterval) clearInterval(pollInterval);
+        pollInterval = setInterval(async () => {
+            try {
+                const res = await fetch('/api/processing-status');
+                const data = await res.json();
+
+                if (data.stats?.stats) {
+                    const s = data.stats.stats;
+                    document.getElementById('liveFrames').textContent = s.processed_frames || 0;
+                    document.getElementById('liveFPS').textContent = s.processing_fps || 0;
+                    document.getElementById('liveViolations').textContent =
+                        (s.red_light_violations||0) + (s.helmet_violations||0) + (s.triple_ride_violations||0);
+                    document.getElementById('livePlates').textContent = s.plates_recognized || 0;
+                }
+                if (data.stats?.progress !== undefined) {
+                    const pct = Math.round(data.stats.progress * 100);
+                    document.getElementById('progressBar').style.width = pct + '%';
+                    document.getElementById('progressPercent').textContent = pct + '%';
+                }
+
+                // Update live feed
+                if (data.recent_violations?.length) {
+                    const feed = document.getElementById('liveFeed');
+                    feed.innerHTML = data.recent_violations.slice(-10).reverse().map(v => `
+                        <div class="flex items-center gap-2 p-2 bg-gray-50 rounded text-xs">
+                            <span class="w-1.5 h-1.5 rounded-full ${v.type==='red_light'?'bg-red-500':v.type==='no_helmet'?'bg-amber-500':'bg-purple-500'}"></span>
+                            <span class="font-medium">${formatType(v.type)}</span>
+                            <span class="text-gray-400">Frame #${v.frame}</span>
+                            <span class="text-blue-600 font-mono">${v.plate || 'N/A'}</span>
+                            <span class="ml-auto text-gray-400">${v.vehicle}</span>
+                        </div>
+                    `).join('');
+                }
+
+                if (data.status === 'completed') {
+                    clearInterval(pollInterval);
+                    document.getElementById('statusProcessing').classList.add('hidden');
+                    document.getElementById('statusComplete').classList.remove('hidden');
+                    document.getElementById('processingIndicator').classList.add('hidden');
+                    document.getElementById('completeSummary').textContent =
+                        `Found ${data.total_violations} violations. Click below to review.`;
+                }
+            } catch (e) { console.error('Poll error:', e); }
+        }, 1500);
+    }
+
+    async function cancelProcessing() {
+        await fetch('/api/cancel-processing', { method: 'POST' });
+        clearInterval(pollInterval);
+        document.getElementById('statusProcessing').classList.add('hidden');
+        document.getElementById('statusIdle').classList.remove('hidden');
+        document.getElementById('processingIndicator').classList.add('hidden');
+    }
+
+    // ==== VIOLATIONS LIST ====
+    async function loadViolations() {
+        const type = document.getElementById('filterType').value;
+        const status = document.getElementById('filterStatus').value;
+        const plate = document.getElementById('filterPlate').value;
+
+        const params = new URLSearchParams({ page: currentPage, per_page: 12 });
+        if (type) params.set('violation_type', type);
+        if (status) params.set('status', status);
+        if (plate) params.set('plate_number', plate);
+
+        try {
+            const res = await fetch(`/api/violations?${params}`);
+            const data = await res.json();
+
+            const grid = document.getElementById('violationsGrid');
+            if (!data.violations?.length) {
+                grid.innerHTML = '<p class="col-span-full text-center text-gray-400 py-12">No violations found.</p>';
+                document.getElementById('pagination').classList.add('hidden');
+                return;
+            }
+
+            grid.innerHTML = data.violations.map(v => `
+                <div class="violation-card bg-white rounded-xl shadow p-4 cursor-pointer" onclick="viewViolation(${v.id})">
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="w-3 h-3 rounded-full ${typeColor(v.violation_type)}"></span>
+                        <span class="text-sm font-semibold">${formatType(v.violation_type)}</span>
+                        <span class="ml-auto text-xs px-2 py-0.5 rounded-full ${statusColor(v.status)}">${v.status}</span>
+                    </div>
+                    ${v.vehicle_crop_path ? `<img src="/api/violations/${v.id}/image/vehicle_crop" class="w-full h-32 object-cover rounded-lg mb-3 bg-gray-100" onerror="this.style.display='none'">` : '<div class="w-full h-32 bg-gray-100 rounded-lg mb-3 flex items-center justify-center text-gray-400 text-xs">No image</div>'}
+                    <div class="space-y-1 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Vehicle</span>
+                            <span>${v.vehicle_type || 'Unknown'}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Plate</span>
+                            <span class="font-mono text-blue-600">${v.plate_number || 'N/A'}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Confidence</span>
+                            <span>${(v.confidence_score*100).toFixed(1)}%</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Time</span>
+                            <span class="text-xs">${new Date(v.timestamp).toLocaleString()}</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Pagination
+            document.getElementById('pagination').classList.remove('hidden');
+            document.getElementById('pageInfo').textContent = `Page ${data.page} of ${data.total_pages}`;
+            document.getElementById('btnPrev').disabled = data.page <= 1;
+            document.getElementById('btnNext').disabled = data.page >= data.total_pages;
+
+        } catch (e) { console.error('Load violations error:', e); }
+    }
+
+    function prevPage() { if (currentPage > 1) { currentPage--; loadViolations(); } }
+    function nextPage() { currentPage++; loadViolations(); }
+
+    // ==== VIOLATION DETAIL MODAL ====
+    async function viewViolation(id) {
+        try {
+            const res = await fetch(`/api/violations/${id}`);
+            const v = await res.json();
+
+            document.getElementById('modalTitle').textContent = `Violation #${v.id} - ${formatType(v.violation_type)}`;
+            document.getElementById('modalContent').innerHTML = `
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        ${v.full_frame_path ? `<div><p class="text-xs text-gray-500 mb-1">Full Frame</p><img src="/api/violations/${v.id}/image/full_frame" class="w-full rounded-lg" onerror="this.parentElement.innerHTML='<p class=\\'text-gray-400 text-xs\\'>Image not available</p>'"></div>` : ''}
+                        ${v.vehicle_crop_path ? `<div><p class="text-xs text-gray-500 mb-1">Vehicle Crop</p><img src="/api/violations/${v.id}/image/vehicle_crop" class="w-full rounded-lg" onerror="this.parentElement.innerHTML='<p class=\\'text-gray-400 text-xs\\'>Image not available</p>'"></div>` : ''}
+                    </div>
+                    ${v.plate_crop_path ? `<div><p class="text-xs text-gray-500 mb-1">Number Plate</p><img src="/api/violations/${v.id}/image/plate_crop" class="h-16 rounded" onerror="this.parentElement.innerHTML='<p class=\\'text-gray-400 text-xs\\'>Plate image not available</p>'"></div>` : ''}
+                    <div class="grid grid-cols-2 gap-3 text-sm">
+                        <div class="bg-gray-50 rounded-lg p-3"><span class="text-gray-500 block text-xs">Type</span>${formatType(v.violation_type)}</div>
+                        <div class="bg-gray-50 rounded-lg p-3"><span class="text-gray-500 block text-xs">Status</span>${v.status}</div>
+                        <div class="bg-gray-50 rounded-lg p-3"><span class="text-gray-500 block text-xs">Vehicle</span>${v.vehicle_type || 'Unknown'}</div>
+                        <div class="bg-gray-50 rounded-lg p-3"><span class="text-gray-500 block text-xs">Plate</span><span class="font-mono text-blue-600">${v.plate_number || 'N/A'}</span></div>
+                        <div class="bg-gray-50 rounded-lg p-3"><span class="text-gray-500 block text-xs">Confidence</span>${(v.confidence_score*100).toFixed(1)}%</div>
+                        <div class="bg-gray-50 rounded-lg p-3"><span class="text-gray-500 block text-xs">Frame</span>#${v.frame_number || 'N/A'}</div>
+                        <div class="bg-gray-50 rounded-lg p-3 col-span-2"><span class="text-gray-500 block text-xs">Timestamp</span>${new Date(v.timestamp).toLocaleString()}</div>
+                    </div>
+                    ${v.details ? `<div class="bg-gray-50 rounded-lg p-3 text-sm"><span class="text-gray-500 block text-xs mb-1">Details</span><pre class="text-xs">${JSON.stringify(v.details, null, 2)}</pre></div>` : ''}
+                    <div class="flex gap-2">
+                        <button onclick="updateStatus(${v.id},'confirmed')" class="flex-1 bg-green-100 text-green-700 py-2 rounded-lg text-sm font-medium hover:bg-green-200">Confirm</button>
+                        <button onclick="updateStatus(${v.id},'dismissed')" class="flex-1 bg-gray-100 text-gray-600 py-2 rounded-lg text-sm font-medium hover:bg-gray-200">Dismiss</button>
+                        <button onclick="updateStatus(${v.id},'challan_issued')" class="flex-1 bg-blue-100 text-blue-700 py-2 rounded-lg text-sm font-medium hover:bg-blue-200">Issue Challan</button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('violationModal').classList.remove('hidden');
+        } catch (e) { console.error('View violation error:', e); }
+    }
+
+    async function updateStatus(id, status) {
+        await fetch(`/api/violations/${id}/status?new_status=${status}`, { method: 'PATCH' });
+        closeModal();
+        loadViolations();
+        loadDashboard();
+    }
+
+    function closeModal() { document.getElementById('violationModal').classList.add('hidden'); }
+    document.getElementById('violationModal').addEventListener('click', e => {
+        if (e.target === document.getElementById('violationModal')) closeModal();
+    });
+
+    // ==== HELPERS ====
+    function formatType(t) {
+        return { 'red_light': 'Red Light', 'no_helmet': 'No Helmet', 'triple_riding': 'Triple Riding' }[t] || t;
+    }
+    function typeColor(t) {
+        return { 'red_light': 'bg-red-500', 'no_helmet': 'bg-amber-500', 'triple_riding': 'bg-purple-500' }[t] || 'bg-gray-400';
+    }
+    function statusColor(s) {
+        return { 'pending': 'bg-yellow-100 text-yellow-700', 'confirmed': 'bg-green-100 text-green-700',
+                 'dismissed': 'bg-gray-100 text-gray-600', 'challan_issued': 'bg-blue-100 text-blue-700' }[s] || '';
+    }
+
+    // ==== INIT ====
+    loadDashboard();
+    </script>
+</body>
+</html>
